@@ -1,0 +1,22 @@
+{
+  "name": "forno-mobile",
+  "private": true,
+  "version": "1.0.0",
+  "main": "index.js",
+  "scripts": {
+    "dev": "expo start",
+    "start": "expo start"
+  },
+  "dependencies": {
+    "expo": "~58.1.5",
+    "react": "19.3.0",
+    "react-native": "0.88.2",
+    "react-native-screens": "~4.31.0",
+    "react-native-safe-area-context": "~5.11.1",
+    "react-native-svg": "15.16.0",
+    "@react-native-async-storage/async-storage": "2.2.0",
+    "@react-navigation/native": "^7",
+    "@react-navigation/native-stack": "^7",
+    "socket.io-client": "^4"
+  }
+}

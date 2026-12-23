@@ -1,0 +1,11 @@
+{
+  "expo": {
+    "name": "Forno",
+    "slug": "forno-pizza",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "android": { "package": "br.com.exemplo.fornopizza" },
+    "ios": { "bundleIdentifier": "br.com.exemplo.fornopizza" }
+  }
+}

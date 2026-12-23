@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="pt-BR">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  />
+  <title>Forno • Cozinha</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #f7f4eb;
+      color: #202d25;
+      font: 16px system-ui;
+    }
+    header {
+      background: #143c30;
+      color: white;
+      padding: 22px 5%;
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      flex-wrap: wrap;
+    }
+    b {
+      font-size: 30px;
+      letter-spacing: -2px;
+    }
+    b span {
+      color: #ff8658;
+    }
+    main {
+      padding: 20px 5%;
+    }
+    section {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(310px, 100%), 1fr));
+      gap: 18px;
+      align-items: start;
+    }
+    article {
+      background: white;
+      padding: 22px;
+      border-radius: 20px;
+      box-shadow: 0 4px 20px #17382808;
+      overflow-wrap: anywhere;
+      max-width: 520px;
+    }
+    button,
+    input {
+      border: none;
+      padding: 13px 17px;
+      border-radius: 12px;
+      font: inherit;
+      margin: 4px 3px 4px 0;
+      max-width: 100%;
+    }
+    button {
+      background: #be3d19;
+      color: white;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    button.alt {
+      background: #edece6;
+      color: #30463d;
+    }
+    h3 {
+      margin: 0;
+      color: #b9401c;
+    }
+    p {
+      white-space: pre-line;
+    }
+    hr {
+      border: 1px dashed #eceae2;
+    }
+    small {
+      color: #607467;
+    }
+    form {
+      margin-left: auto;
+    }
+  </style>
+  <header>
+    <b>forno<span>.</span></b> Cozinha
+    <form>
+      <input
+        type="password"
+        placeholder="Chave da loja"
+        aria-label="Chave da loja"
+        required
+      /><button>Entrar</button>
+    </form>
+  </header>
+  <main>
+    <h2>Pedidos de hoje e anteriores</h2>
+    <div id="filters"></div>
+    <p id="msg" role="status">Entre com a chave da loja para começar.</p>
+    <section></section>
+  </main>
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const $ = (s) => document.querySelector(s),
+      list = $("section"),
+      money = (n) =>
+        (n / 100).toLocaleString("pt-BR", {
+          style: "currency",
+          currency: "BRL",
+        });
+    let key = "",
+      socket,
+      orders = [],
+      historyMode = false;
+    function add(parent, tag, label, action, alt) {
+      const el = document.createElement(tag);
+      el.textContent = label;
+      if (action) el.onclick = action;
+      if (alt) el.className = "alt";
+      parent.append(el);
+      return el;
+    }
+    async function api(path = "", step) {
+      const r = await fetch("/admin/orders" + path, {
+        method: step === undefined ? "GET" : "PATCH",
+        headers: {
+          Authorization: "Bearer " + key,
+          "Content-Type": "application/json",
+        },
+        body: step === undefined ? undefined : JSON.stringify({ step }),
+      });
+      const data = await r.json();
+      if (!r.ok) throw Error(data.error);
+      return data;
+    }
+    async function load() {
+      if (!key) return;
+      const current = key;
+      try {
+        const data = await api();
+        if (key === current) {
+          orders = data;
+          draw();
+        }
+      } catch (e) {
+        if (key === current) $("#msg").textContent = e.message;
+      }
+    }
+    function draw() {
+      list.replaceChildren();
+      const show = orders.filter(
+        (o) => (o.step === 3 || o.step === -1) === historyMode,
+      );
+      $("#msg").textContent =
+        show.length +
+        " pedido(s) • " +
+        (historyMode ? "Encerrados" : "Em andamento");
+      for (const o of show) {
+        const card = add(list, "article", "");
+        add(card, "h3", "#" + o.id.slice(0, 6) + " · " + o.status);
+        add(
+          card,
+          "small",
+          new Date(o.created).toLocaleString("pt-BR") + " · " + o.mode,
+        );
+        add(card, "p", o.name + " · " + o.phone + "\n" + o.address);
+        if (o.address) {
+          const a = add(card, "a", "Consultar endereço no mapa");
+          a.href =
+            "https://www.google.com/maps/search/?api=1&query=" +
+            encodeURIComponent(o.address);
+          a.target = "_blank";
+          a.rel = "noreferrer";
+        }
+        add(card, "hr", "");
+        for (const i of o.items)
+          add(
+            card,
+            "p",
+            i.qty + " × " + i.name + " · " + i.size + "\n" + i.note,
+          );
+        add(card, "h4", money(o.total) + " · " + o.payment + " no recebimento");
+        async function change(step) {
+          if (step === -1 && !confirm("Cancelar este pedido?")) return;
+          try {
+            await api("/" + o.id, step);
+          } catch (e) {
+            alert(e.message);
+          }
+          await load();
+        }
+        if (!historyMode) {
+          add(
+            card,
+            "button",
+            [
+              "Preparar",
+              o.mode === "Entrega" ? "Enviar" : "Pronto",
+              "Concluir",
+            ][o.step],
+            () => change(o.step + 1),
+          );
+          add(card, "button", "Cancelar", () => change(-1), true);
+        }
+      }
+    }
+    $("form").onsubmit = async (e) => {
+      e.preventDefault();
+      key = $("input").value;
+      $("input").value = "";
+      socket?.disconnect();
+      list.replaceChildren();
+      orders = [];
+      await load();
+      if (!key) return;
+      socket = io({ auth: { key } });
+      socket.on("refresh", load);
+    };
+    add(
+      $("#filters"),
+      "button",
+      "Em andamento",
+      () => {
+        historyMode = false;
+        draw();
+      },
+      true,
+    );
+    add(
+      $("#filters"),
+      "button",
+      "Encerrados",
+      () => {
+        historyMode = true;
+        draw();
+      },
+      true,
+    );
+    add(
+      $("#filters"),
+      "button",
+      "Sair",
+      () => {
+        key = "";
+        orders = [];
+        socket?.disconnect();
+        list.replaceChildren();
+        $("#msg").textContent = "Sessão encerrada.";
+      },
+      true,
+    );
+    setInterval(load, 15000);
+  </script>
+</html>

@@ -1,0 +1,17 @@
+{
+  "name": "forno-api",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "node --env-file-if-exists=.env server.js",
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "express": "^5",
+    "socket.io": "^4",
+    "mysql2": "^3",
+    "express-rate-limit": "^8"
+  }
+}
